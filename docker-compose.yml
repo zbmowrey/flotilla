@@ -21,14 +21,14 @@ services:
   # Prowlarr moved to the k8s cluster 2026-10-26 (http://192.168.1.153:9696, ~/code/k8s infra/prowlarr).
   # Its old config dir .flotilla/prowlarr is kept on the NAS as a rollback copy.
 
-  # The arr apps (sonarr, radarr, lidarr, bazarr, chaptarr, whisparr3) mount /volume1 at the
+  # The arr apps (sonarr, radarr, lidarr, bazarr, chaptarr) mount /volume1 at the
   # same path and nothing else besides /config. Downloads and the library must sit under ONE
   # mount: rename() across separate bind mounts fails with EXDEV, which turned every import into
   # a full copy and made torrent hardlinks impossible. Their stored paths are /volume1/...;
   # SABnzbd and qBittorrent keep /downloads and /torrents, translated by each app's remote path
   # mappings. The common parent of Downloads/ and Media/ is the volume itself, so each of these
   # containers sees all of /volume1 (as PUID 1000). The data lives in the k8s cluster's Postgres
-  # for sonarr/radarr/lidarr/whisparr3 (config.xml), see k8s docs/arr-postgres.md.
+  # for sonarr/radarr/lidarr (config.xml), see k8s docs/arr-postgres.md.
 
   # Television
 
@@ -138,58 +138,8 @@ services:
 
   # Adult
 
-  # Whisparr v3 ("Eros", Radarr-based): movies and scenes, monitored by studio or performer.
-  # Replaced v2 on 2026-10-24. Bridge network, so it reaches SABnzbd/qBittorrent at the NAS
-  # address, not localhost. Root /volume1/Media/adult holds import/, movies/ and scenes/.
-
-  whisparr3:
-    image: ghcr.io/hotio/whisparr:v3-3.6.5-release.1886
-    container_name: whisparr3
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - UMASK=002
-      - TZ=${TZ}
-    volumes:
-      - ${FLOTILLA_DIR}/whisparr3:/config
-      - /volume1:/volume1
-    ports:
-      - "${WHISPARR3_UI_PORT:-6970}:6969"
-    restart: unless-stopped
-
-  # Adult library organizer. Runs as root (upstream default) so it can open /dev/dri
-  # (root:root 0660 on ADM). The image's ffmpeg has VAAPI but no Intel driver, so
-  # intel-media-driver is added at start (h264_vaapi verified on the N5105 2026-10-24;
-  # QSV does not init, use VAAPI). If apk fails Stash still starts, software-only.
-  # Media is read-only; Stash writes only under its config dir.
-
-  stash:
-    image: stashapp/stash:v0.32.0
-    container_name: stash
-    environment:
-      - TZ=${TZ}
-      - STASH_CONFIG_FILE=/config/config.yml
-      - STASH_GENERATED=/config/generated/
-      - STASH_METADATA=/config/metadata/
-      - STASH_CACHE=/config/cache/
-      - STASH_PORT=9999
-    devices:
-      - /dev/dri:/dev/dri
-    volumes:
-      - ${FLOTILLA_DIR}/stash:/config
-      - ${ADULT_DIR}:/data/adult:ro
-      - ${PRIVATE_MOVIES_DIR:-/volume1/Media/private_movies}:/data/private_movies:ro
-      - ${PRIVATE_TV_DIR:-/volume1/Media/private_tv}:/data/private_tv:ro
-      - ${CAM_VIDEOS_DIR:-/volume1/Media/cam_videos}:/data/cam_videos:ro
-    command:
-      - sh
-      - -c
-      - apk add --no-cache intel-media-driver >/dev/null 2>&1 || echo "intel-media-driver install failed; no hw transcode"; exec stash
-    ports:
-      - "${STASH_UI_PORT:-9999}:9999"
-    restart: unless-stopped
-    mem_limit: 2g
-    memswap_limit: 2g
+  # Whisparr v3, Stash and compliance-sweep were retired 2026-12-01 (nas repo
+  # docs/history/2026-12-01-whisparr-stash-teardown.md). The library under ADULT_DIR stays.
 
   # Renders flix reels to one file with Quick Sync (flix wiki: features/reel-builds,
   # runbooks/run-the-reel-builder). It asks flix for work once a minute; flix decides when
@@ -217,35 +167,6 @@ services:
     restart: unless-stopped
     mem_limit: 2g
     memswap_limit: 2g
-
-  # Keeps the compliance.md beside every adult video current (flix wiki:
-  # runbooks/compliance-sweep). Every 10 minutes it asks Stash for every scene, renders each
-  # file and writes only those whose content differs (a few seconds, usually nothing written);
-  # it never deletes and does not depend on flix. Its code is copied to
-  # ${FLOTILLA_DIR}/compliance-sweep/app by flix's scripts/compliance-sweep.mjs deploy; the
-  # Stash API key is the root-only file beside it. Runs as root to read that key and gives
-  # each file to its folder's owner. apk's exit status is ignored as for reel-builder.
-
-  compliance-sweep:
-    image: alpine:3.24
-    container_name: compliance-sweep
-    environment:
-      - TZ=${TZ}
-      - STASH_URL=${STASH_URL:-http://192.168.0.10:9999}
-      - STASH_API_KEY_FILE=/run/stash.key
-      - LIBRARY_ROOT=/library
-      - EVERY_MINUTES=10
-    volumes:
-      - ${FLOTILLA_DIR}/compliance-sweep/app:/app:ro
-      - ${FLOTILLA_DIR}/compliance-sweep/stash.key:/run/stash.key:ro
-      - ${ADULT_DIR}:/library
-    command:
-      - sh
-      - -c
-      - apk add --no-cache --quiet nodejs >/dev/null 2>&1; command -v node >/dev/null || { echo "node did not install"; exit 1; }; exec node /app/scripts/lib/compliance-sweep.mjs
-    restart: unless-stopped
-    mem_limit: 512m
-    memswap_limit: 512m
 
   # Music streaming (Subsonic-compatible)
 
