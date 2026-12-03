@@ -190,10 +190,11 @@ services:
       - ${FLOTILLA_DIR}/gluetun:/gluetun
     ports:
       - "${QBITTORRENT_UI_PORT}:8080"   # qbittorrent webUI (exposed through gluetun's netns)
-      # gluetun control server (port lookup, public IP). Bound to the NAS's loopback only: its
-      # no-auth routes reveal the VPN exit IP and forwarded port, so they stay off the LAN. The
-      # host-side VPN watchdog and nas-health reach it at 127.0.0.1:${GLUETUN_CONTROL_PORT}.
-      - "127.0.0.1:${GLUETUN_CONTROL_PORT}:8000"
+      # gluetun's control server (8000) is NOT published: its no-auth routes reveal the VPN exit
+      # IP and forwarded port. A 127.0.0.1 binding does not help on ADM: its firewall writes its
+      # own DNAT for published ports and ignores the host IP, so the port stayed open to the LAN.
+      # qbit-port-sync uses localhost:8000 inside the namespace; the NAS-side VPN watchdog and
+      # nas-health use `docker exec gluetun wget -qO- http://127.0.0.1:8000/...`.
     restart: unless-stopped
 
   # Torrent client routed through gluetun (no own ports — uses gluetun's netns)

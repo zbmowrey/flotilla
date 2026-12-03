@@ -2,8 +2,8 @@
 # Mounted into the gluetun container at /gluetun/auth/config.toml.
 # Allows the qbit-port-sync sidecar to read the forwarded port without an
 # API key. Safe because the control server is reachable only from inside gluetun's
-# network namespace (qbittorrent, qbit-port-sync) and from the NAS host itself: compose
-# publishes it on 127.0.0.1 only, not on the LAN.
+# network namespace (qbittorrent, qbit-port-sync, and `docker exec gluetun` on the NAS):
+# compose does not publish port 8000.
 
 [[roles]]
 name = "public"
