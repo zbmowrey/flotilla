@@ -1,8 +1,9 @@
 # Gluetun control-server auth config.
 # Mounted into the gluetun container at /gluetun/auth/config.toml.
 # Allows the qbit-port-sync sidecar to read the forwarded port without an
-# API key — safe because the control server is only reachable from inside
-# gluetun's network namespace (i.e. from qbittorrent and qbit-port-sync).
+# API key. Safe because the control server is reachable only from inside gluetun's
+# network namespace (qbittorrent, qbit-port-sync) and from the NAS host itself: compose
+# publishes it on 127.0.0.1 only, not on the LAN.
 
 [[roles]]
 name = "public"

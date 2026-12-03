@@ -28,7 +28,7 @@ services:
   # SABnzbd and qBittorrent keep /downloads and /torrents, translated by each app's remote path
   # mappings. The common parent of Downloads/ and Media/ is the volume itself, so each of these
   # containers sees all of /volume1 (as PUID 1000). The data lives in the k8s cluster's Postgres
-  # for sonarr/radarr/lidarr (config.xml), see k8s docs/arr-postgres.md.
+  # for sonarr/radarr/lidarr (config.xml), see the know shard servarr-apps-on-postgres.
 
   # Television
 
@@ -190,7 +190,10 @@ services:
       - ${FLOTILLA_DIR}/gluetun:/gluetun
     ports:
       - "${QBITTORRENT_UI_PORT}:8080"   # qbittorrent webUI (exposed through gluetun's netns)
-      - "${GLUETUN_CONTROL_PORT}:8000"  # gluetun control server (port lookup, status, etc.)
+      # gluetun control server (port lookup, public IP). Bound to the NAS's loopback only: its
+      # no-auth routes reveal the VPN exit IP and forwarded port, so they stay off the LAN. The
+      # host-side VPN watchdog and nas-health reach it at 127.0.0.1:${GLUETUN_CONTROL_PORT}.
+      - "127.0.0.1:${GLUETUN_CONTROL_PORT}:8000"
     restart: unless-stopped
 
   # Torrent client routed through gluetun (no own ports — uses gluetun's netns)
@@ -208,8 +211,8 @@ services:
       - WEBUI_PORT=8080
     volumes:
       - ${FLOTILLA_DIR}/qbittorrent:/config
-      # One torrent tree at the same path in qbittorrent and every arr, so no remote path
-      # mappings: /torrents/incomplete while downloading, /torrents/complete/<category> after.
+      # /torrents/incomplete while downloading, /torrents/complete/<category> after. The arrs
+      # see the same files under /volume1 and translate /torrents with a remote path mapping.
       - ${TORRENTS_DIR:-/volume1/Downloads/qbittorrent}:/torrents
     restart: unless-stopped
 
