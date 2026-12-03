@@ -190,7 +190,10 @@ services:
       - ${FLOTILLA_DIR}/gluetun:/gluetun
     ports:
       - "${QBITTORRENT_UI_PORT}:8080"   # qbittorrent webUI (exposed through gluetun's netns)
-      - "${GLUETUN_CONTROL_PORT}:8000"  # gluetun control server (port lookup, status, etc.)
+      # gluetun control server (port lookup, public IP). Bound to the NAS's loopback only: its
+      # no-auth routes reveal the VPN exit IP and forwarded port, so they stay off the LAN. The
+      # host-side VPN watchdog and nas-health reach it at 127.0.0.1:${GLUETUN_CONTROL_PORT}.
+      - "127.0.0.1:${GLUETUN_CONTROL_PORT}:8000"
     restart: unless-stopped
 
   # Torrent client routed through gluetun (no own ports — uses gluetun's netns)
