@@ -99,8 +99,13 @@ services:
     network_mode: host
 
   # Books (audiobooks + ebooks). Readarr successor; beta. Host network, UI on 8789.
+  # RETIRED 2026-12-10: replaced by Folio, which runs outside this stack (its own compose project on the NAS) and
+  # now owns port 8789. The profile keeps this service defined but never started, so a redeploy cannot bring it
+  # back to fight for the port. Rollback: stop Folio, remove the profile. Delete the service once the rollback
+  # window (14 days) has passed.
 
   chaptarr:
+    profiles: [disabled]
     # 0.9.1000 is a develop-channel build (stable `latest` was still 0.9.965 on 2026-11-14).
     image: chaptarr/chaptarr:0.9.1000
     container_name: chaptarr
