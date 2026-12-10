@@ -17,7 +17,7 @@
     },
     {
       "description": "auto-merge patch bumps of the small non-arr services after the checks pass",
-      "matchPackageNames": ["deluan/navidrome", "ghcr.io/advplyr/audiobookshelf", "alpine"],
+      "matchPackageNames": ["deluan/navidrome", "alpine"],
       "matchUpdateTypes": ["patch"],
       "automerge": true
     }
