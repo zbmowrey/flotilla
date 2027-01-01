@@ -44,3 +44,24 @@ With my own two hands. And maybe yours.
   (gitignored) is the local mirror used by the scripts.
 - Drift checks, env sync and the auto-deployer installer are scripts in the `know` repo
   (`nas-portainer`, `nas-autodeploy`); they no longer live in `~/code/nas`.
+
+### LitKeeper
+
+Before deployment, create `litkeeper/data` and `litkeeper/stories` below
+`FLOTILLA_DIR` on the Docker host. Make both writable by 1000:1000 with mode
+0700. Keep the parent private. Back up both together with the service stopped.
+The first includes SQLite, its journal files, logs and the session key. The
+second holds the library. Container replacement and Docker volume pruning
+leave these host directories intact.
+
+Run `scripts/litkeeper HOST status` with an SSH alias that can run Docker on
+the host. It prints only the passkey count and, before enrollment, two
+automation flags. It never queries the library or prints response bodies.
+
+Run `scripts/litkeeper HOST open` and visit **http://localhost:15050/**.
+Keep the terminal open. Use the same localhost origin each time for passkeys.
+Register a passkey under **Settings → Security → Add Passkey** before adding
+anything. Leave OPDS off unless separately secured. It bypasses the passkey
+lock. No API key is configured. The dedicated bridge allows outbound access
+but publishes no host port. Stop the tunnel with Ctrl-C and reopen it after
+a redeploy if the container address changes.

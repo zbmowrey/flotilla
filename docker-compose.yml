@@ -141,6 +141,26 @@ services:
   # docs/history/2026-12-01-whisparr-stash-teardown.md), and flix's reel-builder the same day
   # (flix is retired). The library under ADULT_DIR stays.
 
+  # Private reader. First launch is unlocked, so use the SSH helper, never a host port.
+  litkeeper:
+    image: ghcr.io/redwoodstory/litkeeper:3.5.3
+    container_name: litkeeper
+    user: "1000:1000"
+    environment:
+      - TZ=${TZ}
+      - ENABLE_LIBRARY=true
+    volumes:
+      - ${FLOTILLA_DIR:?Set FLOTILLA_DIR}/litkeeper/data:/litkeeper/app/data
+      - ${FLOTILLA_DIR:?Set FLOTILLA_DIR}/litkeeper/stories:/litkeeper/app/stories
+    networks: [reader]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client as h; c=h.HTTPConnection('127.0.0.1',5000,timeout=4); c.request('GET','/auth/status'); exit(c.getresponse().status != 200)"]
+      interval: 1m
+      timeout: 6s
+      start_period: 45s
+      retries: 3
+    restart: unless-stopped
+
   # Music streaming (Subsonic-compatible)
 
   navidrome:
@@ -249,3 +269,7 @@ services:
           fi
           sleep 300
         done
+
+networks:
+  reader:
+    driver: bridge
