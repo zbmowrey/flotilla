@@ -65,3 +65,24 @@ anything. Leave OPDS off unless separately secured. It bypasses the passkey
 lock. No API key is configured. The dedicated bridge allows outbound access
 but publishes no host port. Stop the tunnel with Ctrl-C and reopen it after
 a redeploy if the container address changes.
+
+### LitKeeper 3.5.3 browse compatibility
+
+The source moved from tables to cards. Before deploying on a fresh host, use
+the pinned image to generate the read-only scraper override. Run from the
+repository root with FLOTILLA_DIR set to the Docker host config root.
+
+```sh
+dir="${FLOTILLA_DIR:?}/litkeeper"
+scripts/litkeeper-parser > "$dir/category_scraper.py.new" &&
+  chmod 0644 "$dir/category_scraper.py.new" &&
+  mv "$dir/category_scraper.py.new" "$dir/category_scraper.py"
+docker run --rm --network none -i --user 1000:1000 --entrypoint python \
+  -v "$dir/category_scraper.py:/litkeeper/app/services/category_scraper.py:ro" \
+  ghcr.io/redwoodstory/litkeeper:3.5.3 - < config/litkeeper/test_cards.py
+```
+
+Retest ranked and newest lists when upgrading. Remove this mount when the
+release supports both. Otherwise update the generator pin and regenerate
+from the matching release before deployment. Keep the file outside the
+app-writable data and stories directories.

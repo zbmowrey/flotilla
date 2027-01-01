@@ -1,0 +1,14 @@
+#!/bin/sh
+# Generate a read-only bind file from the release itself, without any network calls.
+set -eu
+cd "$(dirname "$0")/.."
+image=ghcr.io/redwoodstory/litkeeper:3.5.3
+docker run --rm -i --network none --user 1000:1000 --entrypoint python "$image" -c '
+from pathlib import Path
+import sys
+original = Path("app/services/category_scraper.py").read_text()
+assert original.count("class CategoryScraper:") == 1
+patched = original.replace("class CategoryScraper:", "class LegacyCategoryScraper:") + "\n" + sys.stdin.read()
+compile(patched, "category_scraper.py", "exec")
+print(patched)
+' < config/litkeeper/cards.py
