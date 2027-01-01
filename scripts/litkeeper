@@ -1,0 +1,58 @@
+#!/bin/sh
+# The NAS can reach the private bridge. No host port or saved API key needed.
+set -eu
+if [ "$#" -ne 2 ]; then
+    echo "Usage: $0 SSH_HOST status|open" >&2
+    exit 2
+fi
+case "$2" in
+    status)
+        ssh -T -- "$1" 'docker exec -i litkeeper python -' <<'PY'
+import http.client
+import json
+import sys
+
+
+def get(path):
+    conn = http.client.HTTPConnection("127.0.0.1", 5000, timeout=5)
+    try:
+        conn.request("GET", path)
+        response = conn.getresponse()
+        if response.status != 200:
+            raise ValueError
+        return json.loads(response.read(4096))
+    finally:
+        conn.close()
+
+
+def enabled(path):
+    value = get(path)["enabled"]
+    if type(value) is not bool:
+        raise ValueError
+    return value
+
+
+try:
+    status = get("/auth/status")
+    count = status["credentials_count"]
+    if type(count) is not int or count < 0:
+        raise ValueError
+    report = {"passkeys": count}
+    if count == 0:
+        for name in ("auto-update", "auto-watch"):
+            report[name] = enabled("/api/settings/" + name + "-enabled")
+    print(json.dumps(report))
+except Exception:
+    sys.exit("LitKeeper status unavailable or unexpected response")
+PY
+        ;;
+    open)
+        ip=$(ssh -T -- "$1" 'docker inspect -f "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" litkeeper')
+        case "$ip" in
+            ''|*[!0-9.]*) echo "No usable bridge address" >&2; exit 1 ;;
+        esac
+        echo 'Visit http://localhost:15050/ while this tunnel is running. Ctrl-C closes it.'
+        exec ssh -N -o ExitOnForwardFailure=yes -L "127.0.0.1:15050:$ip:5000" -- "$1"
+        ;;
+    *) echo "Expected status or open" >&2; exit 2 ;;
+esac
